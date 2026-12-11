@@ -224,7 +224,7 @@ Add to `.cursor/mcp.json`:
 
 ### Claude Code
 
-Add to `.claude/settings.local.json`:
+Add a project-scoped server to **`.mcp.json`** in your repository root (or `~/.claude.json` for user/local scope; `.claude/settings.local.json` is for permission/approval settings, not `mcpServers`):
 
 ```json
 {
@@ -238,6 +238,14 @@ Add to `.claude/settings.local.json`:
     }
   }
 }
+```
+
+Or register it with the Claude Code CLI:
+
+```bash
+claude mcp add --scope project justlend \
+  -e TRONGRID_API_KEY=your_key \
+  -- node /ABSOLUTE_PATH_TO/justlend-skills/scripts/mcp_server.mjs
 ```
 
 ### Codex
@@ -260,17 +268,17 @@ OpenCode loads the bundled `.opencode/` plugin, which auto-discovers each skill 
 
 ## Available MCP Tools
 
-| Tool | Description |
-|------|-------------|
-| `get_all_markets` | All markets with supply/borrow APY, mining rewards, and TVL |
-| `get_dashboard` | Protocol overview: total supply, borrow, TVL, user count |
-| `get_supported_markets` | List the 8 bundled static balance/allowance shortcuts |
-| `get_jtoken_details` | Detailed jToken info: interest rate model, reserves, mining rewards |
-| `get_account_summary` | Health factor, liquidity, liquidation risk |
-| `get_account_data_from_api` | Comprehensive account data from API (positions, rewards) |
-| `get_trx_balance` | Native TRX balance |
-| `get_token_balance` | TRC20 token balance (USDT, USDD, etc.) |
-| `check_allowance` | Check TRC20 approval status for JustLend contracts |
+| Tool | Description | Business `result` fields |
+|------|-------------|--------------------------|
+| `get_all_markets` | All live JustLend markets with supply/borrow APY, mining/staking APY, and USD TVL | Array of `{ symbol, jToken, supplyAPY, totalSupplyAPY, borrowAPY, tvlUSD }` (+ optional `miningAPY`, `miningRewardPerDay`, `stakingAPY`) |
+| `get_dashboard` | Protocol overview from the JustLend dashboard API | Raw `data` object returned by `/justlend/markets/dashboard` (protocol supply/borrow/TVL/user counters) |
+| `get_supported_markets` | List the 8 bundled static balance/allowance shortcuts for the active `NETWORK` (`mainnet` or `nile`) | Array of `{ symbol, jToken, underlying, decimals, isNative }` |
+| `get_jtoken_details` | Detailed jToken info: interest rate model, reserves, mining rewards | Raw `data` object returned by `/justlend/markets/jtokenDetails` |
+| `get_account_summary` | On-chain Comptroller liquidity and liquidation risk status (fails on non-zero Comptroller `errorCode`) | `{ address, liquidityUSD, shortfallUSD, isLiquidatable, status }` (`"SAFE"` or `"AT RISK"`; use `get_account_data_from_api` for positions) |
+| `get_account_data_from_api` | Comprehensive account data from the JustLend account API | Raw `data` object returned by `/justlend/account` (positions, balances, rewards) |
+| `get_trx_balance` | Native TRX balance | `{ address, balance }` (e.g. `"123.456789 TRX"`) |
+| `get_token_balance` | Bundled TRC20 shortcut or native `TRX` balance (unknown symbols fail with `invalid_input`) | `{ address, token, balance }` (or `{ address, balance }` for `TRX`) |
+| `check_allowance` | Check TRC20 approval status for a bundled JustLend jToken shortcut | `{ asset, spender, allowance, needsApproval }` (native `TRX` returns `{ asset, allowance: "Infinity", needsApproval: false, note }`) |
 
 Each read tool declares both `inputSchema` and `outputSchema`. Successful calls retain the legacy raw JSON text and add this MCP `structuredContent` envelope:
 
@@ -306,9 +314,9 @@ Real closed loops — user utterance → skill/tool routing → output → next 
 
 **User:** *"Is it worth borrowing USDT on JustLend right now, and can my account take it?"*
 1. Agent loads **`justlend-dao`** — this is a read question, no write skill needed.
-2. `get_all_markets` → USDT borrow APY and mining offset.
-3. `get_account_summary` → current health factor and borrow limit.
-4. **Output:** "USDT borrow APY is X% (Y% after mining). Your health factor is 2.1; borrowing $500 drops it to ~1.6 — still safe. To actually borrow you'll need the full server plus a wallet."
+2. `get_all_markets` → USDT `borrowAPY` and `tvlUSD` / mining rewards.
+3. `get_account_summary` → on-chain `liquidityUSD`, `shortfallUSD`, `isLiquidatable`, and `status` (`SAFE` / `AT RISK`), plus `get_account_data_from_api` when detailed positions are needed.
+4. **Output:** "USDT borrow APY is X%. Your account currently has $Y in excess liquidity (`shortfallUSD: 0.00`, `status: SAFE`). To actually borrow you'll need the full server plus a wallet."
 
 No funds move — the agent stops at advice because this project is read-only.
 
@@ -324,7 +332,7 @@ No funds move — the agent stops at advice because this project is read-only.
 1. `check_allowance` (read) — is USDT approved for the jUSDT market?
 2. If not: `approve_underlying` — the agent shows amount + spender and **waits for user confirmation** before signing. For USDT/USDC/USDJ the tool defensively resets the allowance to 0 first (parity with the official front-end), so the user may see two transactions; the tool sequences them automatically.
 3. `supply` — **HITL confirm** (amount, market, direction), simulate first, then sign.
-4. `get_account_summary` (read) — verify the new supply balance and health factor.
+4. `get_account_summary` / `get_account_data_from_api` (read) — verify the updated liquidity status and supply balance.
 
 > **No auto-retry.** If step 3 errors, the agent re-queries state before doing anything else — a supply may already have landed.
 

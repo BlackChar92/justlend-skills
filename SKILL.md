@@ -23,10 +23,10 @@ This skill enables AI agents to interact with the [JustLend DAO](https://justlen
 
 | Tool | Inputs | Description |
 |------|--------|-------------|
-| `get_all_markets` | — | All JustLend markets with supply/borrow APY, mining APY, and TVL |
-| `get_account_summary` | `address` | Health factor, liquidity, and liquidation risk |
-| `get_trx_balance` | `address` | Native TRX balance |
-| `get_token_balance` | `address`, `token` | TRC20 token balance (e.g., USDT, USDD) |
+| `get_all_markets` | — | Live JustLend markets: `symbol`, `jToken`, `supplyAPY`, `totalSupplyAPY`, `borrowAPY`, `tvlUSD` (+ optional `miningAPY`, `miningRewardPerDay`, `stakingAPY`) |
+| `get_account_summary` | `address` | On-chain Comptroller summary: `address`, `liquidityUSD`, `shortfallUSD`, `isLiquidatable`, `status` (`SAFE` / `AT RISK`); fails on non-zero error code |
+| `get_trx_balance` | `address` | Native TRX balance (`{ address, balance }`) |
+| `get_token_balance` | `address`, `token` | Bundled shortcut token balance (e.g., `TRX`, `USDT`, `USDD`); unknown symbols return `invalid_input` |
 | `get_dashboard` | — | Protocol overview: total supply, total borrow, TVL, user count |
 | `get_jtoken_details` | `jtokenAddr` | Detailed jToken info: interest rate model, reserves, mining rewards |
 | `get_account_data_from_api` | `address` | Comprehensive account data from API (positions, balances, rewards) |
@@ -35,19 +35,19 @@ This skill enables AI agents to interact with the [JustLend DAO](https://justlen
 
 ## Critical Rules
 
-### Health Factor Check
-Always call `get_account_summary` before advising a user about their position. If `shortfallUSD > 0`, the position is **at liquidation risk**.
+### Liquidity & Liquidation Risk Check
+Always call `get_account_summary` before advising a user about their position. If `shortfallUSD > 0` (`isLiquidatable: true`, `status: "AT RISK"`), the position is **at liquidation risk**. If the Comptroller returns a non-zero error code, the tool returns an error instead of `SAFE`.
 
 ## Typical Workflows
 
 ### Check Market Rates
-1. `get_all_markets` — view all markets with APY and TVL
-2. Compare `totalSupplyAPY` (includes mining rewards) across markets
+1. `get_all_markets` — view live markets (`supplyAPY`, `totalSupplyAPY`, `borrowAPY`, `tvlUSD`)
+2. Compare `totalSupplyAPY` (includes mining/staking rewards) across markets
 
 ### Analyze Account Position
-1. `get_account_summary` — check health factor and liquidity
-2. `get_account_data_from_api` — get detailed position data
-3. `get_token_balance` — check specific token balances
+1. `get_account_summary` — check on-chain `liquidityUSD`, `shortfallUSD`, and `status`
+2. `get_account_data_from_api` — get detailed position data, balances, and rewards
+3. `get_token_balance` — check specific bundled token shortcut balances
 
 ### Check Token Approval Status
 1. `check_allowance` — verify if a TRC20 token is approved for JustLend

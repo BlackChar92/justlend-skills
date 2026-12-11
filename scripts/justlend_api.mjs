@@ -7,27 +7,59 @@ dotenv.config();
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// JustLend V1 Protocol Constants (Mainnet)
-// Synced from mcp-server-justlend chains.ts
-const CORE_CONTRACTS = {
-  COMPTROLLER: 'TGjYzgCyPobsNS9n6WcbdLVR9dH7mWqFx7',
-  PRICE_ORACLE: 'TGnYnSn4G9PgWFj7QQemh4YMZKp3fkympJ',
+// JustLend V1 Protocol Constants (Mainnet & Nile)
+// Synced from mcp-server-justlend src/core/chains.ts
+export const NETWORK_CONFIGS = {
+  mainnet: {
+    network: 'mainnet',
+    fullHost: 'https://api.trongrid.io',
+    apiHost: 'https://labc.ablesdxd.link',
+    contracts: {
+      COMPTROLLER: 'TGjYzgCyPobsNS9n6WcbdLVR9dH7mWqFx7',
+      PRICE_ORACLE: 'TGnYnSn4G9PgWFj7QQemh4YMZKp3fkympJ',
+    },
+    markets: {
+      TRX:  { symbol: 'TRX',  jToken: 'TE2RzoSV3wFK99w6J9UnnZ4vLfXYoxvRwP', decimals: 6,  isNative: true },
+      USDT: { symbol: 'USDT', underlying: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', jToken: 'TXJgMdjVX5dKiQaUi9QobwNxtSQaFqccvd', decimals: 6,  isNative: false },
+      USDD: { symbol: 'USDD', underlying: 'TXDk8mbtRbXeYuMNS83CfKPaYYT8XWv9Hz', jToken: 'TKFRELGGoRgiayhwJTNNLqCNjFoLBh3Mnf', decimals: 18, isNative: false },
+      USDC: { symbol: 'USDC', underlying: 'TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8', jToken: 'TNSBA6KvSvMoTqQcEgpVK7VhHT3z7wifxy', decimals: 6,  isNative: false },
+      BTC:  { symbol: 'BTC',  underlying: 'TN3W4H6rK2ce4vX9YnFQHwKENnHjoxb3m9', jToken: 'TLeEu311Cbw63BcmMHDgDLu7fnk9fqGcqT', decimals: 8,  isNative: false },
+      ETH:  { symbol: 'ETH',  underlying: 'THb4CqiFdwNHsWsQCs4JhzwjMWys4aqCbF', jToken: 'TR7BUFRQeq1w5jAZf1FKx85SHuX6PfMqsV', decimals: 18, isNative: false },
+      SUN:  { symbol: 'SUN',  underlying: 'TSSMHYeV2uE9qYH95DqyoCuNCzEL1NvU3S', jToken: 'TPXDpkg9e3eZzxqxAUyke9S4z4pGJBJw9e', decimals: 18, isNative: false },
+      WIN:  { symbol: 'WIN',  underlying: 'TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7', jToken: 'TRg6MnpsFXc82ymUPgf5qbj59ibxiEDWvv', decimals: 6,  isNative: false },
+    },
+  },
+  nile: {
+    network: 'nile',
+    fullHost: 'https://nile.trongrid.io',
+    apiHost: 'https://nileapi.justlend.org',
+    contracts: {
+      COMPTROLLER: 'TJUCStq3WqfKqZLuZje5v7z6Ua6iBry1P6',
+      PRICE_ORACLE: '',
+    },
+    markets: {
+      TRX:  { symbol: 'TRX',  jToken: 'TKM7w4qFmkXQLEF2MgrQroBYpd5TY7i1pq', decimals: 6,  isNative: true },
+      USDT: { symbol: 'USDT', underlying: 'TPYwAC9Y4uUcT2QH3WPPjqxzJSJWymMoMS', jToken: 'TT6Qk1qrBM4MgyskYZx5pjeJjvv3fdL2ih', decimals: 6,  isNative: false },
+      USDD: { symbol: 'USDD', underlying: 'TZ78R2E6ejfFhxq8hxrmuqT6hGBxjHQbo4', jToken: 'TBqtwZhjP49heKsoTHeX5MhKBJMmyuP88b', decimals: 18, isNative: false },
+      USDC: { symbol: 'USDC', underlying: 'TM1Xq1HHd5RTcR4VAiQ8oV6CQvfVdn3F1f', jToken: 'TMsoCkr2yhukcGnvjhVk8Gj541BCQPEHwm', decimals: 6,  isNative: false },
+      BTC:  { symbol: 'BTC',  underlying: 'TSkW3KiyHNbS9ozn99PHZz6rz1V2DMBFVa', jToken: 'TBGCExAC3iRk5EXAVXEer3bwhTi9EN9rht', decimals: 8,  isNative: false },
+      ETH:  { symbol: 'ETH',  underlying: 'TTynJcuXkXUMBBU6ReC437eG4qafq9qU98', jToken: 'TYVr8QECrDkf6EAiKehok5FF3ckWV5Ds7k', decimals: 18, isNative: false },
+      SUN:  { symbol: 'SUN',  underlying: 'TESJCkrX1rrNgJNb69b4vUJzSNBn1B8iZC', jToken: 'TYf16sZLR9uXpm63bXsRCNQMQFvqqvXQ2t', decimals: 18, isNative: false },
+      WIN:  { symbol: 'WIN',  underlying: 'TLdhbJkAxt3UxUyY7DpnkDt6uiDTyHeRNd', jToken: 'TZ51C31Zh3qBSRBnTmbcuRX1rqyhzoCe8Q', decimals: 6,  isNative: false },
+    },
+  },
 };
 
-// JustLend API host
-const API_HOST = 'https://labc.ablesdxd.link';
-
-// Common jTokens (Mainnet) - addresses from mcp-server-justlend chains.ts
-const MARKETS = {
-  TRX:  { symbol: 'TRX',  jToken: 'TE2RzoSV3wFK99w6J9UnnZ4vLfXYoxvRwP', decimals: 6,  isNative: true },
-  USDT: { symbol: 'USDT', underlying: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', jToken: 'TXJgMdjVX5dKiQaUi9QobwNxtSQaFqccvd', decimals: 6,  isNative: false },
-  USDD: { symbol: 'USDD', underlying: 'TXDk8mbtRbXeYuMNS83CfKPaYYT8XWv9Hz', jToken: 'TKFRELGGoRgiayhwJTNNLqCNjFoLBh3Mnf', decimals: 18, isNative: false },
-  USDC: { symbol: 'USDC', underlying: 'TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8', jToken: 'TNSBA6KvSvMoTqQcEgpVK7VhHT3z7wifxy', decimals: 6,  isNative: false },
-  BTC:  { symbol: 'BTC',  underlying: 'TN3W4H6rK2ce4vX9YnFQHwKENnHjoxb3m9', jToken: 'TLeEu311Cbw63BcmMHDgDLu7fnk9fqGcqT', decimals: 8,  isNative: false },
-  ETH:  { symbol: 'ETH',  underlying: 'THb4CqiFdwNHsWsQCs4JhzwjMWys4aqCbF', jToken: 'TR7BUFRQeq1w5jAZf1FKx85SHuX6PfMqsV', decimals: 18, isNative: false },
-  SUN:  { symbol: 'SUN',  underlying: 'TSSMHYeV2uE9qYH95DqyoCuNCzEL1NvU3S', jToken: 'TPXDpkg9e3eZzxqxAUyke9S4z4pGJBJw9e', decimals: 18, isNative: false },
-  WIN:  { symbol: 'WIN',  underlying: 'TLa2f6VPqDgRE67v1736s7bJ8Ray5wYjU7', jToken: 'TRg6MnpsFXc82ymUPgf5qbj59ibxiEDWvv', decimals: 6,  isNative: false },
-};
+export function resolveNetworkConfig(network = process.env.NETWORK) {
+  const normalized = typeof network === 'string' && network.trim()
+    ? network.trim().toLowerCase()
+    : 'mainnet';
+  const config = NETWORK_CONFIGS[normalized];
+  if (!config) {
+    throw new Error(`Unsupported NETWORK: ${network}. Supported values: mainnet, nile.`);
+  }
+  return config;
+}
 
 const MANTISSA = 1e18;
 
@@ -48,11 +80,30 @@ const COMPTROLLER_ABI = [
 ];
 
 class JustLendAPI {
-  constructor() {
-    this.tronWeb = new TronWeb({
-      fullHost: 'https://api.trongrid.io',
-      headers: { 'TRON-PRO-API-KEY': process.env.TRONGRID_API_KEY },
+  constructor(options = {}) {
+    const config = resolveNetworkConfig(options.network ?? process.env.NETWORK);
+    const apiKey = options.apiKey ?? process.env.TRONGRID_API_KEY;
+
+    this.network = config.network;
+    this.fullHost = options.fullHost || config.fullHost;
+    this.apiHost = (options.apiHost || process.env.JUSTLEND_API_HOST || config.apiHost).replace(/\/+$/, '');
+    this.contracts = config.contracts;
+    this.markets = config.markets;
+
+    this.tronWeb = options.tronWeb || new TronWeb({
+      fullHost: this.fullHost,
+      ...(apiKey ? { headers: { 'TRON-PRO-API-KEY': apiKey } } : {}),
     });
+  }
+
+  async _fetchApiJson(path) {
+    const resp = await fetch(`${this.apiHost}${path}`);
+    if (resp && typeof resp.ok === 'boolean' && !resp.ok) {
+      throw new Error(`HTTP ${resp.status} from ${this.apiHost}${path}`);
+    }
+    const data = await resp.json();
+    if (data.code !== 0) throw new Error(`API Error: ${data.code}`);
+    return data.data;
   }
 
   // --- Market Data ---
@@ -60,10 +111,7 @@ class JustLendAPI {
   // Fetch mining reward data for a jToken from detail API
   async _getJTokenMiningData(jtokenAddr) {
     try {
-      const resp = await fetch(`${API_HOST}/justlend/markets/jtokenDetails?jtokenAddr=${jtokenAddr}`);
-      const data = await resp.json();
-      if (data.code !== 0) return null;
-      const d = data.data;
+      const d = await this._fetchApiJson(`/justlend/markets/jtokenDetails?jtokenAddr=${encodeURIComponent(jtokenAddr)}`);
       return {
         farmRewardUSD24h: parseFloat(d.farmRewardUSD24h || 0),
         farmRewardUsdd24h: parseFloat(d.farmRewardUsddAmount24h || 0),
@@ -77,11 +125,9 @@ class JustLendAPI {
   // Fetches comprehensive market data including mining/staking reward APY
   async getAllMarkets() {
     try {
-      const response = await fetch(`${API_HOST}/justlend/markets`);
-      const data = await response.json();
-      if (data.code !== 0) throw new Error(`API Error: ${data.code}`);
+      const marketData = await this._fetchApiJson('/justlend/markets');
 
-      const activeMarkets = data.data.jtokenList
+      const activeMarkets = marketData.jtokenList
         .filter(m => m.isValid === "1" || m.isValid === 1);
 
       // Fetch mining details for all markets in parallel
@@ -137,31 +183,22 @@ class JustLendAPI {
 
   // Protocol dashboard: total supply, borrow, TVL, user count
   async getDashboard() {
-    const resp = await fetch(`${API_HOST}/justlend/markets/dashboard`);
-    const data = await resp.json();
-    if (data.code !== 0) throw new Error(`API Error: ${data.code}`);
-    return data.data;
+    return this._fetchApiJson('/justlend/markets/dashboard');
   }
 
   // Detailed jToken info: interest rate model, reserves, mining rewards, etc.
   async getJTokenDetails(jtokenAddr) {
-    const resp = await fetch(`${API_HOST}/justlend/markets/jtokenDetails?jtokenAddr=${jtokenAddr}`);
-    const data = await resp.json();
-    if (data.code !== 0) throw new Error(`API Error: ${data.code}`);
-    return data.data;
+    return this._fetchApiJson(`/justlend/markets/jtokenDetails?jtokenAddr=${encodeURIComponent(jtokenAddr)}`);
   }
 
   // User account data from API (more stable than contract queries)
   async getAccountDataFromAPI(address) {
-    const resp = await fetch(`${API_HOST}/justlend/account?addr=${address}`);
-    const data = await resp.json();
-    if (data.code !== 0) throw new Error(`API Error: ${data.code}`);
-    return data.data;
+    return this._fetchApiJson(`/justlend/account?addr=${encodeURIComponent(address)}`);
   }
 
-  // List the bundled balance/allowance shortcuts with addresses
+  // List the bundled balance/allowance shortcuts with addresses for the active network
   getSupportedMarkets() {
-    return Object.entries(MARKETS).map(([key, m]) => ({
+    return Object.entries(this.markets).map(([key, m]) => ({
       symbol: m.symbol,
       jToken: m.jToken,
       underlying: m.underlying || 'native TRX',
@@ -172,9 +209,12 @@ class JustLendAPI {
 
   // Check TRC20 allowance for a jToken market
   async checkAllowance(address, assetSymbol) {
-    const market = MARKETS[assetSymbol.toUpperCase()];
+    if (typeof assetSymbol !== 'string' || !assetSymbol.trim()) {
+      throw new Error('Missing asset symbol');
+    }
+    const market = this.markets[assetSymbol.trim().toUpperCase()];
     if (!market) throw new Error(`Unknown asset: ${assetSymbol}`);
-    if (market.isNative) return { asset: assetSymbol, allowance: 'Infinity', needsApproval: false, note: 'Native TRX does not require approval' };
+    if (market.isNative) return { asset: market.symbol, allowance: 'Infinity', needsApproval: false, note: 'Native TRX does not require approval' };
 
     const result = await this.tronWeb.transactionBuilder.triggerConstantContract(
       market.underlying,
@@ -186,12 +226,14 @@ class JustLendAPI {
       ],
       address
     );
-    const hex = result.constant_result?.[0];
-    if (!hex) throw new Error('Failed to read allowance');
+    const hex = result?.constant_result?.[0];
+    if (typeof hex !== 'string' || !/^[0-9a-fA-F]{64,}$/.test(hex)) {
+      throw new Error('Failed to read allowance');
+    }
     const raw = BigInt('0x' + hex);
     const allowance = Number(raw) / (10 ** market.decimals);
     return {
-      asset: assetSymbol,
+      asset: market.symbol,
       spender: market.jToken,
       allowance: allowance.toString(),
       needsApproval: allowance === 0,
@@ -206,8 +248,14 @@ class JustLendAPI {
   }
 
   async getTokenBalance(address, tokenSymbol) {
-    const market = MARKETS[tokenSymbol.toUpperCase()];
-    if (!market || market.isNative) return this.getTrxBalance(address);
+    if (typeof tokenSymbol !== 'string' || !tokenSymbol.trim()) {
+      throw new Error('Missing token symbol');
+    }
+    const market = this.markets[tokenSymbol.trim().toUpperCase()];
+    if (!market) {
+      throw new Error(`Unknown asset: ${tokenSymbol}`);
+    }
+    if (market.isNative) return this.getTrxBalance(address);
 
     const result = await this.tronWeb.transactionBuilder.triggerConstantContract(
       market.underlying,
@@ -216,43 +264,53 @@ class JustLendAPI {
       [{ type: 'address', value: address }],
       address
     );
-    const hex = result.constant_result?.[0];
-    if (!hex) throw new Error('Failed to read token balance');
+    const hex = result?.constant_result?.[0];
+    if (typeof hex !== 'string' || !/^[0-9a-fA-F]{64,}$/.test(hex)) {
+      throw new Error('Failed to read token balance');
+    }
     const balance = Number(BigInt('0x' + hex)) / (10 ** market.decimals);
-    return { address, token: tokenSymbol, balance: balance.toString() };
+    return { address, token: market.symbol, balance: balance.toString() };
   }
 
   async getAccountSummary(address) {
-    try {
-      const result = await this.tronWeb.transactionBuilder.triggerConstantContract(
-        CORE_CONTRACTS.COMPTROLLER,
-        'getAccountLiquidity(address)',
-        { _isConstant: true },
-        [{ type: 'address', value: address }],
-        address
-      );
+    const result = await this.tronWeb.transactionBuilder.triggerConstantContract(
+      this.contracts.COMPTROLLER,
+      'getAccountLiquidity(address)',
+      { _isConstant: true },
+      [{ type: 'address', value: address }],
+      address
+    );
 
-      const hexResults = result.constant_result?.[0];
-      if (!hexResults) throw new Error('Failed to read comptroller');
-
-      // Returns (uint256 error, uint256 liquidity, uint256 shortfall) — 3x 32-byte words
-      const errorCode = BigInt('0x' + hexResults.substring(0, 64));
-      const liquidity = BigInt('0x' + hexResults.substring(64, 128));
-      const shortfall = BigInt('0x' + hexResults.substring(128, 192));
-
-      const liquidityUSD = Number(liquidity) / MANTISSA;
-      const shortfallUSD = Number(shortfall) / MANTISSA;
-
-      return {
-        address,
-        liquidityUSD: liquidityUSD.toFixed(2),
-        shortfallUSD: shortfallUSD.toFixed(2),
-        isLiquidatable: shortfallUSD > 0,
-        status: shortfallUSD > 0 ? "AT RISK" : "SAFE"
-      };
-    } catch (error) {
-      throw error;
+    if (result?.result?.result === false) {
+      throw new Error('Failed to read comptroller getAccountLiquidity: contract call reverted');
     }
+
+    const hexResults = result?.constant_result?.[0];
+    if (typeof hexResults !== 'string' || !/^[0-9a-fA-F]{192,}$/.test(hexResults)) {
+      throw new Error('Failed to read comptroller getAccountLiquidity: unexpected response payload');
+    }
+
+    // Returns (uint256 error, uint256 liquidity, uint256 shortfall) — 3x 32-byte words
+    const errorCode = BigInt('0x' + hexResults.substring(0, 64));
+    if (errorCode !== 0n) {
+      throw new Error(
+        `Comptroller getAccountLiquidity returned error code ${errorCode.toString()}; unable to determine account safety status`
+      );
+    }
+
+    const liquidity = BigInt('0x' + hexResults.substring(64, 128));
+    const shortfall = BigInt('0x' + hexResults.substring(128, 192));
+
+    const liquidityUSD = Number(liquidity) / MANTISSA;
+    const shortfallUSD = Number(shortfall) / MANTISSA;
+
+    return {
+      address,
+      liquidityUSD: liquidityUSD.toFixed(2),
+      shortfallUSD: shortfallUSD.toFixed(2),
+      isLiquidatable: shortfall > 0n,
+      status: shortfall > 0n ? 'AT RISK' : 'SAFE',
+    };
   }
 
 }

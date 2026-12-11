@@ -18,7 +18,7 @@ Core query skill for JustLend DAO on TRON. Enables AI agents to query market dat
 ### 1. Always Check Before Advising
 - Use `get_all_markets` to find the best supply/borrow APYs (includes mining rewards).
 - Use `get_dashboard` for protocol-level stats (total TVL, user count).
-- Use `get_account_summary` or `get_account_data_from_api` to check health factor. If `shortfallUSD > 0`, the user is **at liquidation risk**.
+- Use `get_account_summary` to check on-chain `liquidityUSD`/`shortfallUSD`/`status`, and `get_account_data_from_api` for detailed positions. If `shortfallUSD > 0`, the user is **at liquidation risk**.
 - Use `get_trx_balance` or `get_token_balance` to check balances.
 - Use `check_allowance` to verify TRC20 approval status.
 
@@ -26,14 +26,14 @@ Core query skill for JustLend DAO on TRON. Enables AI agents to query market dat
 
 | Tool | Description |
 |------|-------------|
-| `get_all_markets` | All markets with supply/borrow APY, mining rewards, and TVL |
+| `get_all_markets` | Live markets: `symbol`, `jToken`, `supplyAPY`, `totalSupplyAPY`, `borrowAPY`, `tvlUSD` (+ optional mining/staking APY) |
 | `get_dashboard` | Protocol overview: total supply, borrow, TVL, user count |
-| `get_supported_markets` | List the 8 bundled balance/allowance shortcuts with addresses |
+| `get_supported_markets` | List the 8 bundled balance/allowance shortcuts with addresses for the active `NETWORK` |
 | `get_jtoken_details` | Detailed jToken info: interest rate model, reserves, mining rewards |
-| `get_account_summary` | Health factor, liquidity, liquidation risk |
+| `get_account_summary` | On-chain Comptroller liquidity summary (`address`, `liquidityUSD`, `shortfallUSD`, `isLiquidatable`, `status`) |
 | `get_account_data_from_api` | Comprehensive account data from API (positions, rewards) |
 | `get_trx_balance` | Native TRX balance |
-| `get_token_balance` | TRC20 token balance |
+| `get_token_balance` | Bundled shortcut token balance (unknown symbols fail with `invalid_input`) |
 | `check_allowance` | Check TRC20 approval status for JustLend |
 
 ## Examples

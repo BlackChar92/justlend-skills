@@ -9,12 +9,14 @@ const tool = (definition) => ({
 export const MCP_TOOLS = [
   tool({
     name: "get_all_markets",
-    description: "Overview of all live JustLend markets including supply/borrow APY and TVL.",
+    description:
+      "Overview of all live JustLend markets returning symbol, jToken, supplyAPY, totalSupplyAPY, borrowAPY, tvlUSD, and optional miningAPY, miningRewardPerDay, and stakingAPY.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   }),
   tool({
     name: "get_account_summary",
-    description: "Get account health factor, liquidity, and liquidation risk status.",
+    description:
+      "Get on-chain Comptroller account liquidity summary: address, liquidityUSD, shortfallUSD, isLiquidatable, and status (SAFE or AT RISK). Fails when Comptroller returns a non-zero error code. Use get_account_data_from_api for full account positions.",
     inputSchema: {
       type: "object",
       properties: {
@@ -38,12 +40,13 @@ export const MCP_TOOLS = [
   }),
   tool({
     name: "get_token_balance",
-    description: "Check a bundled TRC20 market shortcut balance (for example USDT or USDD).",
+    description:
+      "Check a bundled TRC20 market shortcut balance (for example USDT or USDD) or native TRX. Unknown symbols fail with invalid_input.",
     inputSchema: {
       type: "object",
       properties: {
         address: { type: "string", description: "TRON address" },
-        token: { type: "string", description: "Bundled token shortcut (for example USDT)" },
+        token: { type: "string", description: "Bundled token shortcut (for example TRX, USDT, or USDD)" },
       },
       required: ["address", "token"],
       additionalProperties: false,
@@ -83,7 +86,8 @@ export const MCP_TOOLS = [
   }),
   tool({
     name: "get_supported_markets",
-    description: "List the bundled static market shortcuts used by balance and allowance tools.",
+    description:
+      "List the 8 bundled static market shortcuts for the active NETWORK (mainnet or nile) used by balance and allowance tools.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   }),
   tool({
