@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import test from "node:test";
-import JustLendAPI, { NETWORK_CONFIGS, resolveNetworkConfig } from "../scripts/justlend_api.mjs";
+import JustLendAPI, {
+  ENV_FILE_PATH,
+  NETWORK_CONFIGS,
+  loadInstallEnv,
+  resolveNetworkConfig,
+} from "../scripts/justlend_api.mjs";
 import { classifyToolError, createToolError, createToolSuccess } from "../scripts/mcp_contract.mjs";
 import { MCP_TOOLS } from "../scripts/mcp_tools.mjs";
 
@@ -21,7 +28,7 @@ test("API failures reject so the MCP layer can classify them", async () => {
   }
 });
 
-test("JL-047: NETWORK switches RPC fullHost, contracts, shortcut markets, and API host between mainnet and nile", async () => {
+test("JL-047: NETWORK switches RPC fullHost, contracts, and shortcut markets; Nile fails fast on REST API without JUSTLEND_API_HOST", async () => {
   const originalNetwork = process.env.NETWORK;
   const originalApiHost = process.env.JUSTLEND_API_HOST;
   const originalFetch = globalThis.fetch;
@@ -78,19 +85,44 @@ test("JL-047: NETWORK switches RPC fullHost, contracts, shortcut markets, and AP
     const nileApi = new JustLendAPI({ tronWeb: makeMockTronWeb() });
     assert.equal(nileApi.network, "nile");
     assert.equal(nileApi.fullHost, "https://nile.trongrid.io");
-    assert.equal(nileApi.apiHost, "https://nileapi.justlend.org");
+    assert.equal(nileApi.apiHost, null);
     assert.equal(nileApi.contracts.COMPTROLLER, NETWORK_CONFIGS.nile.contracts.COMPTROLLER);
     assert.notEqual(nileApi.contracts.COMPTROLLER, mainnetApi.contracts.COMPTROLLER);
     assert.equal(
       nileApi.getSupportedMarkets().find((m) => m.symbol === "USDT").jToken,
       NETWORK_CONFIGS.nile.markets.USDT.jToken,
     );
-    await nileApi.getAllMarkets();
+
+    // Without JUSTLEND_API_HOST, Nile REST tools fail fast without attempting DNS to an unresolvable host.
+    for (const call of [
+      () => nileApi.getAllMarkets(),
+      () => nileApi.getDashboard(),
+      () => nileApi.getJTokenDetails(NETWORK_CONFIGS.nile.markets.USDT.jToken),
+      () => nileApi.getAccountDataFromAPI("TTestNileAddress111111111111111111"),
+    ]) {
+      await assert.rejects(call, (err) => {
+        assert.match(err.message, /JUSTLEND_API_HOST/);
+        const mcpErr = createToolError("get_all_markets", err);
+        assert.equal(mcpErr.isError, true);
+        assert.equal(mcpErr.structuredContent.errorCode, "invalid_input");
+        assert.equal(mcpErr.structuredContent.retryable, false);
+        return true;
+      });
+    }
+    assert.equal(fetchedUrls.length, 1, "Nile REST calls must not issue fetch when JUSTLEND_API_HOST is unset");
+
+    // On-chain Nile RPC tools still work out of the box.
     await nileApi.getAccountSummary("TTestNileAddress111111111111111111");
     await nileApi.getTokenBalance("TTestNileAddress111111111111111111", "USDT");
 
+    // When JUSTLEND_API_HOST is explicitly provided on Nile, REST calls target that custom host.
+    process.env.JUSTLEND_API_HOST = "https://custom-nile-api.example.com/";
+    const customNileApi = new JustLendAPI({ tronWeb: makeMockTronWeb() });
+    assert.equal(customNileApi.apiHost, "https://custom-nile-api.example.com");
+    await customNileApi.getAllMarkets();
+
     assert.equal(fetchedUrls[0], "https://labc.ablesdxd.link/justlend/markets");
-    assert.equal(fetchedUrls[1], "https://nileapi.justlend.org/justlend/markets");
+    assert.equal(fetchedUrls[1], "https://custom-nile-api.example.com/justlend/markets");
 
     assert.deepEqual(calledContracts, [
       { contractAddress: NETWORK_CONFIGS.mainnet.contracts.COMPTROLLER, selector: "getAccountLiquidity(address)" },
@@ -111,6 +143,47 @@ test("JL-047: NETWORK switches RPC fullHost, contracts, shortcut markets, and AP
     else process.env.NETWORK = originalNetwork;
     if (originalApiHost === undefined) delete process.env.JUSTLEND_API_HOST;
     else process.env.JUSTLEND_API_HOST = originalApiHost;
+  }
+});
+
+test("JL-047: loadInstallEnv resolves .env relative to install dir regardless of process.cwd() without overriding explicit env", () => {
+  const originalCwd = process.cwd();
+  const originalNetwork = process.env.NETWORK;
+  const originalApiKey = process.env.TRONGRID_API_KEY;
+  const tmpRoot = mkdtempSync(join(tmpdir(), "justlend-skills-env-"));
+  const otherProjectDir = join(tmpRoot, "other-project");
+  const fakeEnvFile = join(tmpRoot, "install.env");
+
+  try {
+    assert.equal(ENV_FILE_PATH, resolve(new URL("../.env", import.meta.url).pathname));
+
+    writeFileSync(fakeEnvFile, "NETWORK=nile\nTRONGRID_API_KEY=from_install_env\n", "utf8");
+    const cwdDir = mkdtempSync(join(tmpdir(), "justlend-skills-cwd-"));
+    try {
+      // Unrelated project .env in cwd must not be read when loading the install .env
+      writeFileSync(join(cwdDir, ".env"), "NETWORK=shasta\nTRONGRID_API_KEY=wrong_cwd_key\n", "utf8");
+      process.chdir(cwdDir);
+
+      delete process.env.NETWORK;
+      delete process.env.TRONGRID_API_KEY;
+      loadInstallEnv(fakeEnvFile);
+      assert.equal(process.env.NETWORK, "nile");
+      assert.equal(process.env.TRONGRID_API_KEY, "from_install_env");
+
+      // Explicit process.env (e.g., from client .mcp.json) must win over .env
+      process.env.NETWORK = "mainnet";
+      loadInstallEnv(fakeEnvFile);
+      assert.equal(process.env.NETWORK, "mainnet");
+    } finally {
+      process.chdir(originalCwd);
+      rmSync(cwdDir, { recursive: true, force: true });
+    }
+  } finally {
+    rmSync(tmpRoot, { recursive: true, force: true });
+    if (originalNetwork === undefined) delete process.env.NETWORK;
+    else process.env.NETWORK = originalNetwork;
+    if (originalApiKey === undefined) delete process.env.TRONGRID_API_KEY;
+    else process.env.TRONGRID_API_KEY = originalApiKey;
   }
 });
 
@@ -191,14 +264,51 @@ test("JL-049: getAccountSummary rejects non-zero Comptroller errorCode and malfo
     },
   );
 
-  // Truncated / malformed / empty payloads must also reject.
+  // Truncated / overlong / non-true result / REVERT / extra array entries must ALL reject, never return SAFE.
+  const zeroThreeWords = padWord(0) + padWord(0) + padWord(0);
   for (const badResponse of [
-    { result: { result: false }, constant_result: [padWord(0) + padWord(0) + padWord(0)] },
+    null,
+    undefined,
+    { constant_result: [zeroThreeWords] },
+    { result: {}, constant_result: [zeroThreeWords] },
+    { result: { result: 1 }, constant_result: [zeroThreeWords] },
+    { result: { result: false }, constant_result: [zeroThreeWords] },
+    {
+      result: { result: true },
+      transaction: { ret: [{ contractRet: "REVERT" }] },
+      constant_result: [zeroThreeWords],
+    },
+    { result: { result: true }, constant_result: [zeroThreeWords + padWord(0)] },
+    { result: { result: true }, constant_result: [zeroThreeWords, padWord(0)] },
     { result: { result: true }, constant_result: [] },
     { result: { result: true }, constant_result: ["0000"] },
     { result: { result: true }, constant_result: ["zzzz".repeat(48)] },
   ]) {
-    await assert.rejects(() => makeApi(badResponse).getAccountSummary("TAddr1"));
+    await assert.rejects(
+      () => makeApi(badResponse).getAccountSummary("TAddr1"),
+      (err) => {
+        const mcpErr = createToolError("get_account_summary", err);
+        assert.equal(mcpErr.isError, true);
+        assert.equal(mcpErr.structuredContent.errorCode, "internal");
+        assert.equal(mcpErr.structuredContent.retryable, false);
+        return true;
+      },
+    );
+  }
+
+  // getTokenBalance and checkAllowance must enforce the same strict result/length checks.
+  for (const badSingleWord of [
+    { result: {}, constant_result: [padWord(100)] },
+    { result: { result: false }, constant_result: [padWord(100)] },
+    {
+      result: { result: true },
+      transaction: { ret: [{ contractRet: "REVERT" }] },
+      constant_result: [padWord(100)],
+    },
+    { result: { result: true }, constant_result: [padWord(100) + padWord(0)] },
+  ]) {
+    await assert.rejects(() => makeApi(badSingleWord).getTokenBalance("TAddr1", "USDT"));
+    await assert.rejects(() => makeApi(badSingleWord).checkAllowance("TAddr1", "USDT"));
   }
 
   // Valid errorCode=0 responses return expected business shape.

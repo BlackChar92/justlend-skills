@@ -10,7 +10,7 @@ export const MCP_TOOLS = [
   tool({
     name: "get_all_markets",
     description:
-      "Overview of all live JustLend markets returning symbol, jToken, supplyAPY, totalSupplyAPY, borrowAPY, tvlUSD, and optional miningAPY, miningRewardPerDay, and stakingAPY.",
+      "Overview of all live JustLend markets returning symbol, jToken, supplyAPY, totalSupplyAPY, borrowAPY, tvlUSD, and optional miningAPY, miningRewardPerDay, and stakingAPY. Requires JUSTLEND_API_HOST when NETWORK=nile.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   }),
   tool({
@@ -54,12 +54,12 @@ export const MCP_TOOLS = [
   }),
   tool({
     name: "get_dashboard",
-    description: "Get JustLend protocol dashboard: total supply, total borrow, TVL, and supplier/borrower counts.",
+    description: "Get JustLend protocol dashboard: total supply, total borrow, TVL, and supplier/borrower counts. Requires JUSTLEND_API_HOST when NETWORK=nile.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   }),
   tool({
     name: "get_jtoken_details",
-    description: "Get detailed jToken market info: interest rate model, reserves, mining rewards, and utilization.",
+    description: "Get detailed jToken market info: interest rate model, reserves, mining rewards, and utilization. Requires JUSTLEND_API_HOST when NETWORK=nile.",
     inputSchema: {
       type: "object",
       properties: {
@@ -74,7 +74,7 @@ export const MCP_TOOLS = [
   }),
   tool({
     name: "get_account_data_from_api",
-    description: "Get lending positions, balances, mining rewards, and health data from the JustLend account API.",
+    description: "Get lending positions, balances, mining rewards, and health data from the JustLend account API. Requires JUSTLEND_API_HOST when NETWORK=nile.",
     inputSchema: {
       type: "object",
       properties: {

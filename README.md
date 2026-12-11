@@ -15,7 +15,7 @@ AI Agent skills for [JustLend DAO](https://justlend.org) on the TRON network. Pr
 
 - **Market Data**: Real-time APY (including mining rewards), TVL, and utilization for all JustLend markets
 - **Protocol Dashboard**: Total supply, borrow, TVL, user count across the protocol
-- **Account Analysis**: Health factor monitoring, liquidation risk assessment, balance queries
+- **Account Analysis**: On-chain Comptroller liquidity/shortfall liquidation risk checks, API position data, and balance queries
 - **Token Allowances**: Check TRC20 approval status for JustLend contracts
 - **Energy Direct Purchase Workflow**: Quote, explicitly confirm, submit, track, and recover backend-broadcast energy payments through the full MCP server
 
@@ -126,15 +126,21 @@ npm test               # Offline contract tests; no key or network required
 
 ### 2. Configure
 
-Edit `.env`:
+Edit `.env` in the `justlend-skills` install directory (automatically loaded regardless of your client's working directory; explicit client `env` entries override `.env`):
 
 ```env
 # Required — get from https://www.trongrid.io/
 TRONGRID_API_KEY=your_trongrid_api_key
 
 # Network: mainnet (default) or nile (testnet)
+# On nile, on-chain RPC tools work out of the box; REST API tools require JUSTLEND_API_HOST.
 NETWORK=mainnet
+
+# Optional custom JustLend REST API host (required on nile for REST-backed tools)
+# JUSTLEND_API_HOST=
 ```
+
+> **Nile testnet behavior:** Setting `NETWORK=nile` (either in `justlend-skills/.env` or client `env`) switches `get_account_summary`, `get_trx_balance`, `get_token_balance`, `check_allowance`, and `get_supported_markets` to Nile TronGrid (`https://nile.trongrid.io`) and Nile contracts. Because JustLend does not operate a public Nile REST API host, REST-backed tools (`get_all_markets`, `get_dashboard`, `get_jtoken_details`, `get_account_data_from_api`) fail fast with `errorCode: "invalid_input"` on Nile unless `JUSTLEND_API_HOST` is explicitly configured.
 
 ### 3. Run
 
@@ -270,12 +276,12 @@ OpenCode loads the bundled `.opencode/` plugin, which auto-discovers each skill 
 
 | Tool | Description | Business `result` fields |
 |------|-------------|--------------------------|
-| `get_all_markets` | All live JustLend markets with supply/borrow APY, mining/staking APY, and USD TVL | Array of `{ symbol, jToken, supplyAPY, totalSupplyAPY, borrowAPY, tvlUSD }` (+ optional `miningAPY`, `miningRewardPerDay`, `stakingAPY`) |
-| `get_dashboard` | Protocol overview from the JustLend dashboard API | Raw `data` object returned by `/justlend/markets/dashboard` (protocol supply/borrow/TVL/user counters) |
+| `get_all_markets` | All live JustLend markets with supply/borrow APY, mining/staking APY, and USD TVL (mainnet default; on `NETWORK=nile` requires `JUSTLEND_API_HOST`) | Array of `{ symbol, jToken, supplyAPY, totalSupplyAPY, borrowAPY, tvlUSD }` (+ optional `miningAPY`, `miningRewardPerDay`, `stakingAPY`) |
+| `get_dashboard` | Protocol overview from the JustLend dashboard API (mainnet default; on `NETWORK=nile` requires `JUSTLEND_API_HOST`) | Raw `data` object returned by `/justlend/markets/dashboard` (protocol supply/borrow/TVL/user counters) |
 | `get_supported_markets` | List the 8 bundled static balance/allowance shortcuts for the active `NETWORK` (`mainnet` or `nile`) | Array of `{ symbol, jToken, underlying, decimals, isNative }` |
-| `get_jtoken_details` | Detailed jToken info: interest rate model, reserves, mining rewards | Raw `data` object returned by `/justlend/markets/jtokenDetails` |
-| `get_account_summary` | On-chain Comptroller liquidity and liquidation risk status (fails on non-zero Comptroller `errorCode`) | `{ address, liquidityUSD, shortfallUSD, isLiquidatable, status }` (`"SAFE"` or `"AT RISK"`; use `get_account_data_from_api` for positions) |
-| `get_account_data_from_api` | Comprehensive account data from the JustLend account API | Raw `data` object returned by `/justlend/account` (positions, balances, rewards) |
+| `get_jtoken_details` | Detailed jToken info: interest rate model, reserves, mining rewards (mainnet default; on `NETWORK=nile` requires `JUSTLEND_API_HOST`) | Raw `data` object returned by `/justlend/markets/jtokenDetails` |
+| `get_account_summary` | On-chain Comptroller liquidity and liquidation risk status (fails on non-zero Comptroller `errorCode` or non-success/malformed RPC responses) | `{ address, liquidityUSD, shortfallUSD, isLiquidatable, status }` (`"SAFE"` or `"AT RISK"`; use `get_account_data_from_api` for positions) |
+| `get_account_data_from_api` | Comprehensive account data from the JustLend account API (mainnet default; on `NETWORK=nile` requires `JUSTLEND_API_HOST`) | Raw `data` object returned by `/justlend/account` (positions, balances, rewards) |
 | `get_trx_balance` | Native TRX balance | `{ address, balance }` (e.g. `"123.456789 TRX"`) |
 | `get_token_balance` | Bundled TRC20 shortcut or native `TRX` balance (unknown symbols fail with `invalid_input`) | `{ address, token, balance }` (or `{ address, balance }` for `TRX`) |
 | `check_allowance` | Check TRC20 approval status for a bundled JustLend jToken shortcut | `{ asset, spender, allowance, needsApproval }` (native `TRX` returns `{ asset, allowance: "Infinity", needsApproval: false, note }`) |

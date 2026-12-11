@@ -2,12 +2,13 @@
 name: justlend-dao
 description: >-
   Read-only query surface for JustLend DAO lending on TRON — real-time market
-  data (APY/TVL/rates), account positions and health factor, jToken details,
-  TRC20 balances, and allowances, via the bundled 9-tool MCP server. Use when
-  the user asks about JustLend markets, their lending position/health, or TRON
-  lending data. For write actions (supply/borrow/repay/withdraw, stake, vote,
-  rent or directly buy energy) use the matching write skill plus the full
-  @justlend/mcp-server-justlend. Not for non-TRON chains or non-JustLend protocols.
+  data (APY/TVL/rates), account liquidity/shortfall risk and API positions,
+  jToken details, TRC20 balances, and allowances, via the bundled 9-tool MCP
+  server. Use when the user asks about JustLend markets, their lending
+  position/health, or TRON lending data. For write actions
+  (supply/borrow/repay/withdraw, stake, vote, rent or directly buy energy) use
+  the matching write skill plus the full @justlend/mcp-server-justlend. Not for
+  non-TRON chains or non-JustLend protocols.
 ---
 
 # JustLend DAO — AI Agent Skill
@@ -52,7 +53,7 @@ Always call `get_account_summary` before advising a user about their position. I
 ### Check Token Approval Status
 1. `check_allowance` — verify if a TRC20 token is approved for JustLend
 
-## Bundled Asset Shortcuts
+## Bundled Asset Shortcuts (Mainnet)
 
 | Symbol | Type | jToken Address |
 |--------|------|---------------|
@@ -65,6 +66,8 @@ Always call `get_account_summary` before advising a user about their position. I
 | SUN  | TRC20 | `TPXDpkg9e3eZzxqxAUyke9S4z4pGJBJw9e` |
 | WIN  | TRC20 | `TRg6MnpsFXc82ymUPgf5qbj59ibxiEDWvv` |
 
+> When `NETWORK=nile` is configured (in `justlend-skills/.env` or client `env`), `get_supported_markets` and the on-chain RPC tools (`get_account_summary`, `get_trx_balance`, `get_token_balance`, `check_allowance`) automatically use Nile testnet contracts on `https://nile.trongrid.io`. REST-backed tools (`get_all_markets`, `get_dashboard`, `get_jtoken_details`, `get_account_data_from_api`) have no public Nile endpoint and require setting `JUSTLEND_API_HOST`.
+>
 > This shortcut table is not the protocol roster. The verified V1 inventory is **24 markets (18 active + 6 legacy)**, including active `jU`. Use `get_all_markets` for the visible live inventory or the full MCP server for the complete static address catalog.
 
 ## MCP Output Contract

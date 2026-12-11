@@ -1,11 +1,16 @@
 import { TronWeb } from 'tronweb';
 import dotenv from 'dotenv';
-import { fileURLToPath } from 'url';
-import { dirname } from 'path';
-
-dotenv.config();
+import { fileURLToPath, pathToFileURL } from 'url';
+import { dirname, resolve } from 'path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+export const ENV_FILE_PATH = resolve(__dirname, '../.env');
+
+export function loadInstallEnv(envPath = ENV_FILE_PATH) {
+  return dotenv.config({ path: envPath });
+}
+
+loadInstallEnv();
 
 // JustLend V1 Protocol Constants (Mainnet & Nile)
 // Synced from mcp-server-justlend src/core/chains.ts
@@ -32,7 +37,7 @@ export const NETWORK_CONFIGS = {
   nile: {
     network: 'nile',
     fullHost: 'https://nile.trongrid.io',
-    apiHost: 'https://nileapi.justlend.org',
+    apiHost: null, // No public JustLend REST API exists for Nile; set JUSTLEND_API_HOST for a custom backend
     contracts: {
       COMPTROLLER: 'TJUCStq3WqfKqZLuZje5v7z6Ua6iBry1P6',
       PRICE_ORACLE: '',
@@ -85,8 +90,17 @@ class JustLendAPI {
     const apiKey = options.apiKey ?? process.env.TRONGRID_API_KEY;
 
     this.network = config.network;
-    this.fullHost = options.fullHost || config.fullHost;
-    this.apiHost = (options.apiHost || process.env.JUSTLEND_API_HOST || config.apiHost).replace(/\/+$/, '');
+    this.fullHost =
+      typeof options.fullHost === 'string' && options.fullHost.trim()
+        ? options.fullHost.trim()
+        : config.fullHost;
+    const rawApiHost =
+      typeof options.apiHost === 'string' && options.apiHost.trim()
+        ? options.apiHost.trim()
+        : typeof process.env.JUSTLEND_API_HOST === 'string' && process.env.JUSTLEND_API_HOST.trim()
+          ? process.env.JUSTLEND_API_HOST.trim()
+          : config.apiHost;
+    this.apiHost = rawApiHost ? rawApiHost.replace(/\/+$/, '') : null;
     this.contracts = config.contracts;
     this.markets = config.markets;
 
@@ -97,13 +111,51 @@ class JustLendAPI {
   }
 
   async _fetchApiJson(path) {
+    if (!this.apiHost) {
+      throw new Error(
+        `Unsupported on NETWORK=${this.network}: no public JustLend REST API endpoint is available for ${this.network}. ` +
+        `Set JUSTLEND_API_HOST to a custom API endpoint, or use on-chain tools (get_account_summary, get_trx_balance, get_token_balance, check_allowance, get_supported_markets).`
+      );
+    }
     const resp = await fetch(`${this.apiHost}${path}`);
     if (resp && typeof resp.ok === 'boolean' && !resp.ok) {
       throw new Error(`HTTP ${resp.status} from ${this.apiHost}${path}`);
     }
     const data = await resp.json();
+    if (!data || typeof data !== 'object') {
+      throw new Error(`API Error: unexpected response from ${this.apiHost}${path}`);
+    }
     if (data.code !== 0) throw new Error(`API Error: ${data.code}`);
+    if (data.data === undefined || data.data === null) {
+      throw new Error(`API Error: missing data field from ${this.apiHost}${path}`);
+    }
     return data.data;
+  }
+
+  _extractConstantResultHex(result, expectedWords, label) {
+    if (!result || typeof result !== 'object') {
+      throw new Error(`Failed to read ${label}: empty contract response`);
+    }
+    if (result.result?.result !== true) {
+      throw new Error(`Failed to read ${label}: contract call did not succeed`);
+    }
+    const contractRet = result.transaction?.ret?.[0]?.contractRet;
+    if (contractRet !== undefined && contractRet !== 'SUCCESS') {
+      throw new Error(`Failed to read ${label}: contract returned ${contractRet}`);
+    }
+    if (!Array.isArray(result.constant_result) || result.constant_result.length !== 1) {
+      throw new Error(`Failed to read ${label}: unexpected constant_result structure`);
+    }
+    const rawHex = result.constant_result[0];
+    if (typeof rawHex !== 'string') {
+      throw new Error(`Failed to read ${label}: unexpected response payload`);
+    }
+    const normalizedHex = rawHex.replace(/^0x/i, '');
+    const expectedLength = expectedWords * 64;
+    if (normalizedHex.length !== expectedLength || !/^[0-9a-fA-F]+$/.test(normalizedHex)) {
+      throw new Error(`Failed to read ${label}: unexpected response payload length`);
+    }
+    return normalizedHex;
   }
 
   // --- Market Data ---
@@ -126,6 +178,9 @@ class JustLendAPI {
   async getAllMarkets() {
     try {
       const marketData = await this._fetchApiJson('/justlend/markets');
+      if (!Array.isArray(marketData?.jtokenList)) {
+        throw new Error('Unexpected markets API response: missing jtokenList');
+      }
 
       const activeMarkets = marketData.jtokenList
         .filter(m => m.isValid === "1" || m.isValid === 1);
@@ -212,7 +267,8 @@ class JustLendAPI {
     if (typeof assetSymbol !== 'string' || !assetSymbol.trim()) {
       throw new Error('Missing asset symbol');
     }
-    const market = this.markets[assetSymbol.trim().toUpperCase()];
+    const normalizedSymbol = assetSymbol.trim().toUpperCase();
+    const market = Object.hasOwn(this.markets, normalizedSymbol) ? this.markets[normalizedSymbol] : null;
     if (!market) throw new Error(`Unknown asset: ${assetSymbol}`);
     if (market.isNative) return { asset: market.symbol, allowance: 'Infinity', needsApproval: false, note: 'Native TRX does not require approval' };
 
@@ -226,17 +282,14 @@ class JustLendAPI {
       ],
       address
     );
-    const hex = result?.constant_result?.[0];
-    if (typeof hex !== 'string' || !/^[0-9a-fA-F]{64,}$/.test(hex)) {
-      throw new Error('Failed to read allowance');
-    }
+    const hex = this._extractConstantResultHex(result, 1, 'allowance');
     const raw = BigInt('0x' + hex);
     const allowance = Number(raw) / (10 ** market.decimals);
     return {
       asset: market.symbol,
       spender: market.jToken,
       allowance: allowance.toString(),
-      needsApproval: allowance === 0,
+      needsApproval: raw === 0n,
     };
   }
 
@@ -244,14 +297,19 @@ class JustLendAPI {
 
   async getTrxBalance(address) {
     const balanceInSun = await this.tronWeb.trx.getBalance(address);
-    return { address, balance: `${(balanceInSun / 1e6).toFixed(6)} TRX` };
+    const numericBalance = typeof balanceInSun === 'bigint' ? Number(balanceInSun) : Number(balanceInSun);
+    if (!Number.isFinite(numericBalance) || numericBalance < 0) {
+      throw new Error('Failed to read TRX balance: unexpected response payload');
+    }
+    return { address, balance: `${(numericBalance / 1e6).toFixed(6)} TRX` };
   }
 
   async getTokenBalance(address, tokenSymbol) {
     if (typeof tokenSymbol !== 'string' || !tokenSymbol.trim()) {
       throw new Error('Missing token symbol');
     }
-    const market = this.markets[tokenSymbol.trim().toUpperCase()];
+    const normalizedSymbol = tokenSymbol.trim().toUpperCase();
+    const market = Object.hasOwn(this.markets, normalizedSymbol) ? this.markets[normalizedSymbol] : null;
     if (!market) {
       throw new Error(`Unknown asset: ${tokenSymbol}`);
     }
@@ -264,10 +322,7 @@ class JustLendAPI {
       [{ type: 'address', value: address }],
       address
     );
-    const hex = result?.constant_result?.[0];
-    if (typeof hex !== 'string' || !/^[0-9a-fA-F]{64,}$/.test(hex)) {
-      throw new Error('Failed to read token balance');
-    }
+    const hex = this._extractConstantResultHex(result, 1, 'token balance');
     const balance = Number(BigInt('0x' + hex)) / (10 ** market.decimals);
     return { address, token: market.symbol, balance: balance.toString() };
   }
@@ -281,14 +336,7 @@ class JustLendAPI {
       address
     );
 
-    if (result?.result?.result === false) {
-      throw new Error('Failed to read comptroller getAccountLiquidity: contract call reverted');
-    }
-
-    const hexResults = result?.constant_result?.[0];
-    if (typeof hexResults !== 'string' || !/^[0-9a-fA-F]{192,}$/.test(hexResults)) {
-      throw new Error('Failed to read comptroller getAccountLiquidity: unexpected response payload');
-    }
+    const hexResults = this._extractConstantResultHex(result, 3, 'comptroller getAccountLiquidity');
 
     // Returns (uint256 error, uint256 liquidity, uint256 shortfall) — 3x 32-byte words
     const errorCode = BigInt('0x' + hexResults.substring(0, 64));
@@ -303,6 +351,9 @@ class JustLendAPI {
 
     const liquidityUSD = Number(liquidity) / MANTISSA;
     const shortfallUSD = Number(shortfall) / MANTISSA;
+    if (!Number.isFinite(liquidityUSD) || !Number.isFinite(shortfallUSD)) {
+      throw new Error('Failed to read comptroller getAccountLiquidity: non-finite USD conversion');
+    }
 
     return {
       address,
@@ -355,7 +406,7 @@ async function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   main().catch(err => {
     console.error(err);
     process.exitCode = 1;

@@ -25,7 +25,11 @@ if [ ! -f .env ]; then
 TRONGRID_API_KEY=
 
 # Network: mainnet or nile (testnet)
+# On nile, on-chain RPC tools work out of the box; REST API tools require JUSTLEND_API_HOST.
 NETWORK=mainnet
+
+# Optional custom JustLend REST API host (needed on nile for REST-backed tools)
+# JUSTLEND_API_HOST=
 EOL
     echo ""
     echo "Created .env file. Please edit it with your credentials:"
