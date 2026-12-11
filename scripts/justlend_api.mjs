@@ -2,6 +2,7 @@ import { TronWeb } from 'tronweb';
 import dotenv from 'dotenv';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { dirname, resolve } from 'path';
+import { createInvalidInputError } from './mcp_contract.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const ENV_FILE_PATH = resolve(__dirname, '../.env');
@@ -61,7 +62,7 @@ export function resolveNetworkConfig(network = process.env.NETWORK) {
     : 'mainnet';
   const config = NETWORK_CONFIGS[normalized];
   if (!config) {
-    throw new Error(`Unsupported NETWORK: ${network}. Supported values: mainnet, nile.`);
+    throw createInvalidInputError(`Unsupported NETWORK: ${network}. Supported values: mainnet, nile.`);
   }
   return config;
 }
@@ -112,7 +113,7 @@ class JustLendAPI {
 
   async _fetchApiJson(path) {
     if (!this.apiHost) {
-      throw new Error(
+      throw createInvalidInputError(
         `Unsupported on NETWORK=${this.network}: no public JustLend REST API endpoint is available for ${this.network}. ` +
         `Set JUSTLEND_API_HOST to a custom API endpoint, or use on-chain tools (get_account_summary, get_trx_balance, get_token_balance, check_allowance, get_supported_markets).`
       );
@@ -264,12 +265,15 @@ class JustLendAPI {
 
   // Check TRC20 allowance for a jToken market
   async checkAllowance(address, assetSymbol) {
+    if (typeof address !== 'string' || !address.trim()) {
+      throw createInvalidInputError('Missing address');
+    }
     if (typeof assetSymbol !== 'string' || !assetSymbol.trim()) {
-      throw new Error('Missing asset symbol');
+      throw createInvalidInputError('Missing asset symbol');
     }
     const normalizedSymbol = assetSymbol.trim().toUpperCase();
     const market = Object.hasOwn(this.markets, normalizedSymbol) ? this.markets[normalizedSymbol] : null;
-    if (!market) throw new Error(`Unknown asset: ${assetSymbol}`);
+    if (!market) throw createInvalidInputError(`Unknown asset: ${assetSymbol}`);
     if (market.isNative) return { asset: market.symbol, allowance: 'Infinity', needsApproval: false, note: 'Native TRX does not require approval' };
 
     const result = await this.tronWeb.transactionBuilder.triggerConstantContract(
@@ -296,6 +300,9 @@ class JustLendAPI {
   // --- Account & Position ---
 
   async getTrxBalance(address) {
+    if (typeof address !== 'string' || !address.trim()) {
+      throw createInvalidInputError('Missing address');
+    }
     const balanceInSun = await this.tronWeb.trx.getBalance(address);
     const numericBalance = typeof balanceInSun === 'bigint' ? Number(balanceInSun) : Number(balanceInSun);
     if (!Number.isFinite(numericBalance) || numericBalance < 0) {
@@ -305,13 +312,16 @@ class JustLendAPI {
   }
 
   async getTokenBalance(address, tokenSymbol) {
+    if (typeof address !== 'string' || !address.trim()) {
+      throw createInvalidInputError('Missing address');
+    }
     if (typeof tokenSymbol !== 'string' || !tokenSymbol.trim()) {
-      throw new Error('Missing token symbol');
+      throw createInvalidInputError('Missing token symbol');
     }
     const normalizedSymbol = tokenSymbol.trim().toUpperCase();
     const market = Object.hasOwn(this.markets, normalizedSymbol) ? this.markets[normalizedSymbol] : null;
     if (!market) {
-      throw new Error(`Unknown asset: ${tokenSymbol}`);
+      throw createInvalidInputError(`Unknown asset: ${tokenSymbol}`);
     }
     if (market.isNative) return this.getTrxBalance(address);
 
@@ -328,6 +338,9 @@ class JustLendAPI {
   }
 
   async getAccountSummary(address) {
+    if (typeof address !== 'string' || !address.trim()) {
+      throw createInvalidInputError('Missing address');
+    }
     const result = await this.tronWeb.transactionBuilder.triggerConstantContract(
       this.contracts.COMPTROLLER,
       'getAccountLiquidity(address)',

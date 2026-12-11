@@ -221,13 +221,36 @@ test("JL-048: getTokenBalance queries TRX only for native TRX and rejects unknow
   assert.equal(trxCalled, 1);
   assert.equal(trc20Called, 1);
 
-  for (const badSymbol of ["UNKNOWN_TOKEN", "DOGE", "", "   "]) {
+  for (const badSymbol of [
+    "UNKNOWN_TOKEN",
+    "DOGE",
+    "",
+    "   ",
+    "429",
+    "401",
+    "403",
+    "APIKEY",
+    "RATE_LIMIT",
+    "FORBIDDEN",
+    "TIMEOUT",
+  ]) {
     await assert.rejects(
       () => api.getTokenBalance("TAddr1", badSymbol),
       (err) => {
         const mcpErr = createToolError("get_token_balance", err);
         assert.equal(mcpErr.isError, true);
         assert.equal(mcpErr.structuredContent.errorCode, "invalid_input");
+        assert.equal(mcpErr.structuredContent.retryable, false);
+        return true;
+      },
+    );
+    await assert.rejects(
+      () => api.checkAllowance("TAddr1", badSymbol),
+      (err) => {
+        const mcpErr = createToolError("check_allowance", err);
+        assert.equal(mcpErr.isError, true);
+        assert.equal(mcpErr.structuredContent.errorCode, "invalid_input");
+        assert.equal(mcpErr.structuredContent.retryable, false);
         return true;
       },
     );
@@ -363,6 +386,8 @@ test("JL-050 & JL-051: tool metadata and Claude Code config docs align with actu
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   assert.match(readme, /\.mcp\.json/);
   assert.match(readme, /claude mcp add --scope project/);
+  assert.match(readme, /\$\{TRONGRID_API_KEY\}/);
+  assert.doesNotMatch(readme, /--scope project[\s\S]{0,120}TRONGRID_API_KEY=your_key/);
   assert.doesNotMatch(readme, /Add to `\.claude\/settings\.local\.json`/);
 
   const uninstall = readFileSync(new URL("../uninstall.sh", import.meta.url), "utf8");
