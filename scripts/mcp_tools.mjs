@@ -16,7 +16,7 @@ export const MCP_TOOLS = [
   tool({
     name: "get_account_summary",
     description:
-      "Get on-chain Comptroller account liquidity summary: address, liquidityUSD, shortfallUSD, isLiquidatable, and status (SAFE or AT RISK). Fails when Comptroller returns a non-zero error code. Use get_account_data_from_api for full account positions.",
+      "Get on-chain Comptroller account liquidity summary: address, liquidityUSD, shortfallUSD, isLiquidatable, and status (SAFE or AT RISK). Judge liquidation risk by isLiquidatable/status rather than shortfallUSD > 0 (small non-zero shortfalls < $0.005 format as 0.00 while isLiquidatable is true). Fails when Comptroller returns a non-zero error code. Use get_account_data_from_api for full account positions.",
     inputSchema: {
       type: "object",
       properties: {

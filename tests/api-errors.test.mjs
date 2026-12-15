@@ -351,16 +351,18 @@ test("JL-049: getAccountSummary rejects non-zero Comptroller errorCode and malfo
     result: { result: true },
     constant_result: [padWord(0) + padWord(0) + padWord(1n)],
   }).getAccountSummary("TAddr1");
+  assert.equal(atRiskSummary.shortfallUSD, "0.00");
   assert.equal(atRiskSummary.isLiquidatable, true);
   assert.equal(atRiskSummary.status, "AT RISK");
 });
 
-test("JL-050 & JL-051: tool metadata and Claude Code config docs align with actual output and .mcp.json", async () => {
+test("JL-050 & JL-051: tool metadata, risk/rental skills, and Claude Code config docs stay aligned", async () => {
   const summaryTool = MCP_TOOLS.find((t) => t.name === "get_account_summary");
   assert.ok(summaryTool);
   assert.doesNotMatch(summaryTool.description, /healthFactor|health factor/i);
   assert.match(summaryTool.description, /liquidityUSD/);
   assert.match(summaryTool.description, /shortfallUSD/);
+  assert.match(summaryTool.description, /isLiquidatable\/status/);
 
   const marketsTool = MCP_TOOLS.find((t) => t.name === "get_all_markets");
   assert.ok(marketsTool);
@@ -382,6 +384,30 @@ test("JL-050 & JL-051: tool metadata and Claude Code config docs align with actu
     "isLiquidatable",
     "status",
   ]);
+
+  const rootSkill = readFileSync(new URL("../SKILL.md", import.meta.url), "utf8");
+  assert.doesNotMatch(rootSkill, /If `shortfallUSD > 0`/);
+  assert.match(rootSkill, /isLiquidatable === true/);
+  assert.match(rootSkill, /status === "AT RISK"/);
+
+  const lendingV1Skill = readFileSync(
+    new URL("../skills/justlend-lending-v1/SKILL.md", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(lendingV1Skill, /If `shortfallUSD > 0`/);
+  assert.match(lendingV1Skill, /isLiquidatable: true/);
+  assert.match(lendingV1Skill, /status: "AT RISK"/);
+
+  const energyRentalSkill = readFileSync(
+    new URL("../skills/justlend-energy-rental/SKILL.md", import.meta.url),
+    "utf8",
+  );
+  assert.match(energyRentalSkill, /maxPrepaymentTrx/);
+  assert.match(energyRentalSkill, /expectedIsRenewal/);
+  assert.match(energyRentalSkill, /rentEnergyParams/);
+  assert.match(energyRentalSkill, /receiverAddress/);
+  assert.match(energyRentalSkill, /Never\*\* pass `totalDurationHours`/);
+  assert.match(energyRentalSkill, /deduplicate orders by `\(renter, receiver\)`/);
 
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   assert.match(readme, /\.mcp\.json/);

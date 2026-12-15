@@ -18,7 +18,7 @@ Core query skill for JustLend DAO on TRON. Enables AI agents to query market dat
 ### 1. Always Check Before Advising
 - Use `get_all_markets` to find the best supply/borrow APYs (includes mining rewards).
 - Use `get_dashboard` for protocol-level stats (total TVL, user count).
-- Use `get_account_summary` to check on-chain `liquidityUSD`/`shortfallUSD`/`status`, and `get_account_data_from_api` for detailed positions. If `shortfallUSD > 0`, the user is **at liquidation risk**.
+- Use `get_account_summary` to check on-chain `isLiquidatable`, `status` (`SAFE` / `AT RISK`), `liquidityUSD`, and `shortfallUSD`, and `get_account_data_from_api` for detailed positions. Judge liquidation risk strictly by `isLiquidatable: true` / `status: "AT RISK"` (not `shortfallUSD > 0`, because a non-zero shortfall under `$0.005` rounds to `"0.00"` while already `AT RISK`).
 - Use `get_trx_balance` or `get_token_balance` to check balances.
 - Use `check_allowance` to verify TRC20 approval status.
 

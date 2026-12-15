@@ -25,7 +25,7 @@ This skill enables AI agents to interact with the [JustLend DAO](https://justlen
 | Tool | Inputs | Description |
 |------|--------|-------------|
 | `get_all_markets` | — | Live JustLend markets: `symbol`, `jToken`, `supplyAPY`, `totalSupplyAPY`, `borrowAPY`, `tvlUSD` (+ optional `miningAPY`, `miningRewardPerDay`, `stakingAPY`) |
-| `get_account_summary` | `address` | On-chain Comptroller summary: `address`, `liquidityUSD`, `shortfallUSD`, `isLiquidatable`, `status` (`SAFE` / `AT RISK`); fails on non-zero error code |
+| `get_account_summary` | `address` | On-chain Comptroller summary: `address`, `liquidityUSD`, `shortfallUSD`, `isLiquidatable`, `status` (`SAFE` / `AT RISK`; judge risk by `isLiquidatable` / `status`, not `shortfallUSD > 0`); fails on non-zero error code |
 | `get_trx_balance` | `address` | Native TRX balance (`{ address, balance }`) |
 | `get_token_balance` | `address`, `token` | Bundled shortcut token balance (e.g., `TRX`, `USDT`, `USDD`); unknown symbols return `invalid_input` |
 | `get_dashboard` | — | Protocol overview: total supply, total borrow, TVL, user count |
@@ -37,7 +37,7 @@ This skill enables AI agents to interact with the [JustLend DAO](https://justlen
 ## Critical Rules
 
 ### Liquidity & Liquidation Risk Check
-Always call `get_account_summary` before advising a user about their position. If `shortfallUSD > 0` (`isLiquidatable: true`, `status: "AT RISK"`), the position is **at liquidation risk**. If the Comptroller returns a non-zero error code, the tool returns an error instead of `SAFE`.
+Always call `get_account_summary` before advising a user about their position. Judge liquidation risk strictly by `isLiquidatable === true` or `status === "AT RISK"` (computed from the raw on-chain `shortfall > 0n`), **not** by comparing the formatted `shortfallUSD` string against `0` — a small non-zero shortfall below `$0.005` rounds to `"0.00"` while the account is already `isLiquidatable: true` (`status: "AT RISK"`). If the Comptroller returns a non-zero error code or malformed RPC payload, the tool returns an error instead of `SAFE`.
 
 ## Typical Workflows
 
@@ -46,7 +46,7 @@ Always call `get_account_summary` before advising a user about their position. I
 2. Compare `totalSupplyAPY` (includes mining/staking rewards) across markets
 
 ### Analyze Account Position
-1. `get_account_summary` — check on-chain `liquidityUSD`, `shortfallUSD`, and `status`
+1. `get_account_summary` — check on-chain `isLiquidatable`, `status` (`SAFE` / `AT RISK`), `liquidityUSD`, and `shortfallUSD`
 2. `get_account_data_from_api` — get detailed position data, balances, and rewards
 3. `get_token_balance` — check specific bundled token shortcut balances
 

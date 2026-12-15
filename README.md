@@ -283,7 +283,7 @@ OpenCode loads the bundled `.opencode/` plugin, which auto-discovers each skill 
 | `get_dashboard` | Protocol overview from the JustLend dashboard API (mainnet default; on `NETWORK=nile` requires `JUSTLEND_API_HOST`) | Raw `data` object returned by `/justlend/markets/dashboard` (protocol supply/borrow/TVL/user counters) |
 | `get_supported_markets` | List the 8 bundled static balance/allowance shortcuts for the active `NETWORK` (`mainnet` or `nile`) | Array of `{ symbol, jToken, underlying, decimals, isNative }` |
 | `get_jtoken_details` | Detailed jToken info: interest rate model, reserves, mining rewards (mainnet default; on `NETWORK=nile` requires `JUSTLEND_API_HOST`) | Raw `data` object returned by `/justlend/markets/jtokenDetails` |
-| `get_account_summary` | On-chain Comptroller liquidity and liquidation risk status (fails on non-zero Comptroller `errorCode` or non-success/malformed RPC responses) | `{ address, liquidityUSD, shortfallUSD, isLiquidatable, status }` (`"SAFE"` or `"AT RISK"`; use `get_account_data_from_api` for positions) |
+| `get_account_summary` | On-chain Comptroller liquidity and liquidation risk status (fails on non-zero Comptroller `errorCode` or non-success/malformed RPC responses) | `{ address, liquidityUSD, shortfallUSD, isLiquidatable, status }` (`"SAFE"` or `"AT RISK"`; judge risk by `isLiquidatable` / `status` because `shortfallUSD` rounds to 2 decimals; use `get_account_data_from_api` for positions) |
 | `get_account_data_from_api` | Comprehensive account data from the JustLend account API (mainnet default; on `NETWORK=nile` requires `JUSTLEND_API_HOST`) | Raw `data` object returned by `/justlend/account` (positions, balances, rewards) |
 | `get_trx_balance` | Native TRX balance | `{ address, balance }` (e.g. `"123.456789 TRX"`) |
 | `get_token_balance` | Bundled TRC20 shortcut or native `TRX` balance (unknown symbols fail with `invalid_input`) | `{ address, token, balance }` (or `{ address, balance }` for `TRX`) |
@@ -309,7 +309,7 @@ Failures are flagged `isError` and return the same JSON in text and `structuredC
 | `justlend-lending-v1` | `get_account_summary`, `check_allowance` | `approve_underlying` → `supply` / `borrow` / `repay` / `withdraw` | tx hash + post-state | **never auto-retry a write** — a repay/borrow may have landed; re-query `get_account_summary` first |
 | `justlend-lending-v2` | market / vault reads | `approve_vault` → `supply_collateral` / `borrow` / `withdraw_collateral` / `liquidate` | tx hash + position | same no-retry rule; `liquidate` is irreversible — confirm target and amount |
 | `justlend-trx-staking` | balance reads | `stake_trx_to_strx` / `unstake_strx` | tx hash | `unstake_strx` starts an **unbonding period** — not instant |
-| `justlend-energy-rental` | market reads | rental tools | tx hash + order | quote first; price can move between quote and order |
+| `justlend-energy-rental` | dashboard / params / price preview (`receiverAddress`) / orders | `rent_energy` (requires `maxPrepaymentTrx`, `expectedIsRenewal`), `return_energy_rental` | tx hash + order / receipt status | preview with `receiverAddress`, confirm order type, additive `durationHours`, and `maxPrepaymentTrx`, forward `rentEnergyParams` verbatim; re-preview if aborted before signing |
 | `justlend-energy-purchase` | config / quote / order / public history / payment risk | `buy_energy_direct` | payment tx + order state | confirm exact quote; backend broadcasts; ambiguous results block a second payment |
 | `justlend-governance-v1` | `get_proposal_list`, `get_vote_info` | `approve_jst_for_voting` → `deposit_jst_for_votes` → `cast_vote` → `withdraw_votes_*` | tx hash + vote state | `deposit_jst_for_votes` locks JST as WJST until withdrawal |
 
@@ -325,7 +325,7 @@ Real closed loops — user utterance → skill/tool routing → output → next 
 1. Agent loads **`justlend-dao`** — this is a read question, no write skill needed.
 2. `get_all_markets` → USDT `borrowAPY` and `tvlUSD` / mining rewards.
 3. `get_account_summary` → on-chain `liquidityUSD`, `shortfallUSD`, `isLiquidatable`, and `status` (`SAFE` / `AT RISK`), plus `get_account_data_from_api` when detailed positions are needed.
-4. **Output:** "USDT borrow APY is X%. Your account currently has $Y in excess liquidity (`shortfallUSD: 0.00`, `status: SAFE`). To actually borrow you'll need the full server plus a wallet."
+4. **Output:** "USDT borrow APY is X%. Your account currently has $Y in excess liquidity (`isLiquidatable: false`, `status: SAFE`, `shortfallUSD: 0.00`). To actually borrow you'll need the full server plus a wallet."
 
 No funds move — the agent stops at advice because this project is read-only.
 
@@ -348,7 +348,7 @@ No funds move — the agent stops at advice because this project is read-only.
 ### Error / boundary handling
 
 - **Insufficient allowance** → agent surfaces the missing approval and proposes `approve_underlying` (HITL), never a silent MAX approval.
-- **Health factor would breach** → agent refuses or warns before a borrow/withdraw that pushes `shortfallUSD > 0`.
+- **Liquidation risk would breach** → agent refuses or warns before a borrow/withdraw that would make `isLiquidatable: true` (`status: "AT RISK"`).
 - **Rate limit (TronGrid 429)** → reads are safe to retry after a short backoff (the full server marks these `errorCode: "transient"`, `retryable: true`). Writes are **not** retried automatically.
 - **Full server not installed** → a write skill reports the missing dependency and points to [@justlend/mcp-server-justlend](https://github.com/justlend/mcp-server-justlend); it does not fake a transaction.
 
