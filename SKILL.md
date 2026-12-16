@@ -2,12 +2,13 @@
 name: justlend-dao
 description: >-
   Read-only query surface for JustLend DAO lending on TRON — real-time market
-  data (APY/TVL/rates), account positions and health factor, jToken details,
-  TRC20 balances, and allowances, via the bundled 9-tool MCP server. Use when
-  the user asks about JustLend markets, their lending position/health, or TRON
-  lending data. For write actions (supply/borrow/repay/withdraw, stake, vote,
-  rent or directly buy energy) use the matching write skill plus the full
-  @justlend/mcp-server-justlend. Not for non-TRON chains or non-JustLend protocols.
+  data (APY/TVL/rates), account liquidity/shortfall risk and API positions,
+  jToken details, TRC20 balances, and allowances, via the bundled 9-tool MCP
+  server. Use when the user asks about JustLend markets, their lending
+  position/health, or TRON lending data. For write actions
+  (supply/borrow/repay/withdraw, stake, vote, rent or directly buy energy) use
+  the matching write skill plus the full @justlend/mcp-server-justlend. Not for
+  non-TRON chains or non-JustLend protocols.
 ---
 
 # JustLend DAO — AI Agent Skill
@@ -23,10 +24,10 @@ This skill enables AI agents to interact with the [JustLend DAO](https://justlen
 
 | Tool | Inputs | Description |
 |------|--------|-------------|
-| `get_all_markets` | — | All JustLend markets with supply/borrow APY, mining APY, and TVL |
-| `get_account_summary` | `address` | Health factor, liquidity, and liquidation risk |
-| `get_trx_balance` | `address` | Native TRX balance |
-| `get_token_balance` | `address`, `token` | TRC20 token balance (e.g., USDT, USDD) |
+| `get_all_markets` | — | Live JustLend markets: `symbol`, `jToken`, `supplyAPY`, `totalSupplyAPY`, `borrowAPY`, `tvlUSD` (+ optional `miningAPY`, `miningRewardPerDay`, `stakingAPY`) |
+| `get_account_summary` | `address` | On-chain Comptroller summary: `address`, `liquidityUSD`, `shortfallUSD`, `isLiquidatable`, `status` (`SAFE` / `AT RISK`; judge risk by `isLiquidatable` / `status`, not `shortfallUSD > 0`); fails on non-zero error code |
+| `get_trx_balance` | `address` | Native TRX balance (`{ address, balance }`) |
+| `get_token_balance` | `address`, `token` | Bundled shortcut token balance (e.g., `TRX`, `USDT`, `USDD`); unknown symbols return `invalid_input` |
 | `get_dashboard` | — | Protocol overview: total supply, total borrow, TVL, user count |
 | `get_jtoken_details` | `jtokenAddr` | Detailed jToken info: interest rate model, reserves, mining rewards |
 | `get_account_data_from_api` | `address` | Comprehensive account data from API (positions, balances, rewards) |
@@ -35,24 +36,24 @@ This skill enables AI agents to interact with the [JustLend DAO](https://justlen
 
 ## Critical Rules
 
-### Health Factor Check
-Always call `get_account_summary` before advising a user about their position. If `shortfallUSD > 0`, the position is **at liquidation risk**.
+### Liquidity & Liquidation Risk Check
+Always call `get_account_summary` before advising a user about their position. Judge liquidation risk strictly by `isLiquidatable === true` or `status === "AT RISK"` (computed from the raw on-chain `shortfall > 0n`), **not** by comparing the formatted `shortfallUSD` string against `0` — a small non-zero shortfall below `$0.005` rounds to `"0.00"` while the account is already `isLiquidatable: true` (`status: "AT RISK"`). If the Comptroller returns a non-zero error code or malformed RPC payload, the tool returns an error instead of `SAFE`.
 
 ## Typical Workflows
 
 ### Check Market Rates
-1. `get_all_markets` — view all markets with APY and TVL
-2. Compare `totalSupplyAPY` (includes mining rewards) across markets
+1. `get_all_markets` — view live markets (`supplyAPY`, `totalSupplyAPY`, `borrowAPY`, `tvlUSD`)
+2. Compare `totalSupplyAPY` (includes mining/staking rewards) across markets
 
 ### Analyze Account Position
-1. `get_account_summary` — check health factor and liquidity
-2. `get_account_data_from_api` — get detailed position data
-3. `get_token_balance` — check specific token balances
+1. `get_account_summary` — check on-chain `isLiquidatable`, `status` (`SAFE` / `AT RISK`), `liquidityUSD`, and `shortfallUSD`
+2. `get_account_data_from_api` — get detailed position data, balances, and rewards
+3. `get_token_balance` — check specific bundled token shortcut balances
 
 ### Check Token Approval Status
 1. `check_allowance` — verify if a TRC20 token is approved for JustLend
 
-## Bundled Asset Shortcuts
+## Bundled Asset Shortcuts (Mainnet)
 
 | Symbol | Type | jToken Address |
 |--------|------|---------------|
@@ -65,6 +66,8 @@ Always call `get_account_summary` before advising a user about their position. I
 | SUN  | TRC20 | `TPXDpkg9e3eZzxqxAUyke9S4z4pGJBJw9e` |
 | WIN  | TRC20 | `TRg6MnpsFXc82ymUPgf5qbj59ibxiEDWvv` |
 
+> When `NETWORK=nile` is configured (in `justlend-skills/.env` or client `env`), `get_supported_markets` and the on-chain RPC tools (`get_account_summary`, `get_trx_balance`, `get_token_balance`, `check_allowance`) automatically use Nile testnet contracts on `https://nile.trongrid.io`. REST-backed tools (`get_all_markets`, `get_dashboard`, `get_jtoken_details`, `get_account_data_from_api`) have no public Nile endpoint and require setting `JUSTLEND_API_HOST`.
+>
 > This shortcut table is not the protocol roster. The verified V1 inventory is **24 markets (18 active + 6 legacy)**, including active `jU`. Use `get_all_markets` for the visible live inventory or the full MCP server for the complete static address catalog.
 
 ## MCP Output Contract
