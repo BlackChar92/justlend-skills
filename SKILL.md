@@ -41,9 +41,9 @@ Always call `get_account_summary` before advising a user about their position. J
 
 ### Address Validation, Contract Holders & Unactivated Accounts
 Keep TRON address validation, holder type, and account activation separate:
-- Only reject malformed inputs that fail TRON Base58 validation (`^T[1-9A-HJ-NP-Za-km-z]{33}$`).
+- Validate TRON addresses client-side with a full Base58Check checksum check (for example `TronWeb.isAddress()`); the regex `^T[1-9A-HJ-NP-Za-km-z]{33}$` checks shape only, not checksum. An empty API position list only means no matching JustLend record — never infer address validity, account activation, or zero TRC20 balance from it.
 - **Contract addresses can also hold TRC20 tokens** — pass valid smart-contract addresses directly to `get_token_balance` / on-chain `balanceOf(address)` (*合约地址也可以持有代币，请按该地址查询 `balanceOf`*); never refuse a valid contract address.
-- **Unactivated valid accounts** may return `{}` on account-metadata lookups while TRC20 `balanceOf(address)` returns `0`; report activation status and token balance separately rather than treating them as invalid addresses.
+- **Unactivated valid accounts** may return `{}` on account-metadata lookups while TRC20 `balanceOf(address)` returns `0`; report activation status and token balance separately. Remember `invalid_input` is a generic parameter error (e.g. `Unknown asset: STUB`), so always inspect the specific error message rather than blaming the address.
 
 ## Typical Workflows
 
