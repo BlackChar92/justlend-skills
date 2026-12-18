@@ -109,10 +109,11 @@ Unlike V1's single health factor, V2 risk lives in each market. Always call
 `get_moolah_user_position` (or `get_moolah_history` for the full picture) and inspect the
 `risk` ratio (0–1) **and** the market `lltv` before advising. `risk` near 1 ⇒ liquidatable.
 
-### Approve before write
-Vault deposits need `approve_moolah_vault`; market collateral/borrow/repay need
-`approve_moolah_proxy`; liquidation needs `approve_liquidator_token`. The full server returns a
-structured `errorCode: INSUFFICIENT_ALLOWANCE` with a `hint` if you skip this — approve, then retry.
+### TRC20 approvals
+If allowance is insufficient, use `approve_moolah_vault` for vault deposits, `approve_moolah_proxy`
+for collateral supply (including `moolah_borrow` with `collateralAmount`) or repayment, and
+`approve_liquidator_token` for liquidation. Native TRX, borrowing against existing collateral,
+withdrawals and redemptions need no token approval.
 
 ### Vaults are the supply side, markets are the borrow side
 To *earn*, use a **vault** (`moolah_vault_deposit`). To *borrow*, use a **market**
@@ -122,12 +123,12 @@ To *earn*, use a **vault** (`moolah_vault_deposit`). To *borrow*, use a **market
 
 ### Supply (earn) via a vault
 1. `get_moolah_vaults` — compare vault APYs
-2. `approve_moolah_vault` — approve the loan asset
+2. `approve_moolah_vault` only if the TRC20 deposit allowance is insufficient
 3. `moolah_vault_deposit` — deposit; later `moolah_vault_redeem` to exit
 
 ### Borrow against collateral in an isolated market
 1. `get_moolah_markets` — pick a `(collateral, loan)` market; note its `lltv`
-2. `approve_moolah_proxy` → `moolah_supply_collateral`
+2. `approve_moolah_proxy` if needed for TRC20 collateral → `moolah_supply_collateral`
 3. `moolah_borrow` — borrow below `lltv`; monitor with `get_moolah_user_position`
 4. `moolah_repay` → `moolah_withdraw_collateral` to unwind
 
