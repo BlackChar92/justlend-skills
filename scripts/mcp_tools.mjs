@@ -41,11 +41,14 @@ export const MCP_TOOLS = [
   tool({
     name: "get_token_balance",
     description:
-      "Check a bundled TRC20 market shortcut balance (for example USDT or USDD) or native TRX. Unknown symbols fail with invalid_input.",
+      "Check a bundled TRC20 market shortcut balance (for example USDT or USDD) or native TRX for any valid TRON Base58 address (EOA wallet, smart contract, or unactivated account). Unknown symbols fail with invalid_input.",
     inputSchema: {
       type: "object",
       properties: {
-        address: { type: "string", description: "TRON address" },
+        address: {
+          type: "string",
+          description: "Valid TRON Base58 address (EOA wallet, smart contract, or unactivated account)",
+        },
         token: { type: "string", description: "Bundled token shortcut (for example TRX, USDT, or USDD)" },
       },
       required: ["address", "token"],
