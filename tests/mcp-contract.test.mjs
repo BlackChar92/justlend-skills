@@ -65,7 +65,16 @@ test("energy purchase instructions bind confirmation to the authoritative quote"
   );
   assert.match(skill, /quoted `total_sun` as `expectedAmountSun`/);
   assert.doesNotMatch(skill, /`amount_sun`/);
-  assert.match(skill, /official default `https:\/\/tegrow\.ablesdxd\.link`/);
+  const guide = readFileSync(new URL("../docs/energy-purchase.md", import.meta.url), "utf8");
+  for (const text of [skill, guide]) {
+    assert.match(text, /https:\/\/energy-api\.justlend\.org/);
+    assert.match(text, /`payment_address` as `expectedPayAddress`/);
+    assert.match(text, /`can_fulfill: true`/);
+    assert.match(text, /`refunded`/);
+  }
+  assert.match(skill, /`payment_route` is `contract`/);
+  assert.match(skill, /payment_address_changed/);
+  assert.match(skill, /refunded` as a refund, not delivery/);
   assert.match(skill, /get_energy_purchase_history/);
   assert.match(skill, /exact signed request/);
   assert.match(skill, /get_energy_payment_risk` with no arguments/);
